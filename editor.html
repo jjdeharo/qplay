@@ -302,9 +302,33 @@
                 });
             };
 
+            /*
+             * Una imagen puesta como dirección solo llega a los móviles si su web deja
+             * copiarla; si no, o si es un vídeo, se verá solo en el proyector. Se avisa aquí.
+             */
+            let comprobacionDireccion = 0;
+            let temporizadorDireccion = null;
+            const avisarSiSoloProyector = (url) => {
+                const turno = ++comprobacionDireccion;
+                clearTimeout(temporizadorDireccion);
+                if (M.esVideo(url)) {
+                    imagenInfo.textContent = t('editor_video_projector_only');
+                    return;
+                }
+                temporizadorDireccion = setTimeout(async () => {
+                    const copiable = await M.sePuedeCopiar(url);
+                    if (turno !== comprobacionDireccion) return;
+                    if (!copiable) {
+                        imagenInfo.textContent = t('editor_image_projector_only');
+                        imagenVista.classList.remove('hidden');
+                    }
+                }, 600);
+            };
+
             const actualizarVistaImagen = () => {
                 const valor = rutaImagenFormulario || imagenUrlInput.value.trim();
                 const clase = M.clasificarImagen(valor);
+                comprobacionDireccion++;
                 imagenUrlInput.classList.toggle('hidden', !!rutaImagenFormulario);
                 imagenCreditosInput.classList.toggle('hidden', clase.tipo === 'vacia' || clase.tipo === 'busqueda');
                 btnQuitarImagen.classList.toggle('hidden', clase.tipo === 'vacia');
@@ -315,10 +339,15 @@
                     imagenVista.classList.remove('hidden');
                     const blob = imagenes.get(clase.ruta);
                     if (blob) imagenInfo.textContent = M.tamanoLegible(blob.size);
-                } else if (clase.tipo === 'url' && !/\.(mp4|webm|ogg|mov)(\?|$)/i.test(clase.url) && !/youtu|vimeo/i.test(clase.url)) {
+                } else if (clase.tipo === 'url' && !M.esVideo(clase.url)) {
                     imagenMiniatura.src = clase.url;
                     imagenMiniatura.alt = t('editor_image_alt');
                     imagenVista.classList.remove('hidden');
+                    avisarSiSoloProyector(clase.url);
+                } else if (clase.tipo === 'url') {
+                    imagenMiniatura.removeAttribute('src');
+                    imagenVista.classList.remove('hidden');
+                    avisarSiSoloProyector(clase.url);
                 } else if (clase.tipo === 'busqueda') {
                     imagenMiniatura.removeAttribute('src');
                     imagenVista.classList.remove('hidden');

@@ -454,6 +454,17 @@
                     pausaOverlay.style.display = 'none';
                     mostrarPantallaPregunta(data.payload);
                     break;
+                case 'imagen':
+                    // Imágenes del cuestionario que el presentador manda por adelantado.
+                    guardarImagenRecibida(data.payload);
+                    break;
+                case 'empezar':
+                    // Todos los móviles están listos: la pregunta aparece a la vez en todos.
+                    if (data.payload && data.payload.indice === preguntaPreparada) {
+                        preguntaPreparada = null;
+                        mostrarPantalla('pantalla-pregunta');
+                    }
+                    break;
                 case 'resultado':
                     mostrarPantallaResultado(data.payload);
                     break;
@@ -498,7 +509,34 @@
             }
         }
 
-        let urlImagenRecibida = '';
+        // Imágenes recibidas del presentador: ruta → dirección local (blob:).
+        const imagenesRecibidas = new Map();
+        // Pregunta lista pero aún oculta, a la espera de que todos los móviles la tengan.
+        let preguntaPreparada = null;
+
+        function guardarImagenRecibida(imagen) {
+            if (!imagen || !imagen.ruta || !imagen.datos || imagenesRecibidas.has(imagen.ruta)) return;
+            imagenesRecibidas.set(imagen.ruta, URL.createObjectURL(new Blob([imagen.datos], { type: imagen.tipo || 'image/webp' })));
+        }
+
+        /* Avisa al presentador cuando la imagen ya se ve (o ha fallado). */
+        function avisarPreguntaLista(indice) {
+            const enviar = () => {
+                if (conn && conn.open) conn.send({ tipo: 'pregunta_lista', payload: { indice } });
+            };
+            const img = preguntaJugadorImagen;
+            if (!img || img.classList.contains('hidden') || !img.getAttribute('src') || img.complete) {
+                enviar();
+                return;
+            }
+            const listo = () => {
+                img.removeEventListener('load', listo);
+                img.removeEventListener('error', listo);
+                enviar();
+            };
+            img.addEventListener('load', listo);
+            img.addEventListener('error', listo);
+        }
 
         function mostrarPantallaPregunta(pregunta) {
             if (!pregunta) return;
@@ -507,7 +545,7 @@
             const simbolos = ['▲', '◆', '●', '■'];
             respuestasSeleccionadas = [];
 
-            const tieneImagen = !!(pregunta.imagen && pregunta.imagen.datos) || !!(pregunta.imagenUrl && pregunta.imagenUrl.trim() !== '');
+            const tieneImagen = !!pregunta.imagenRuta || !!(pregunta.imagenUrl && pregunta.imagenUrl.trim() !== '');
             const mostrarTextoPregunta = (pregunta.texto && pregunta.texto.trim() !== '') || tieneImagen;
             if (preguntaJugadorContenedor) {
                 if (preguntaJugadorTexto) {
@@ -517,14 +555,12 @@
                     }
                 }
                 if (preguntaJugadorImagen) {
-                    if (urlImagenRecibida) {
-                        URL.revokeObjectURL(urlImagenRecibida);
-                        urlImagenRecibida = '';
+                    if (pregunta.imagenRuta && pregunta.imagen && pregunta.imagen.datos) {
+                        guardarImagenRecibida(Object.assign({ ruta: pregunta.imagenRuta }, pregunta.imagen));
                     }
-                    if (pregunta.imagen && pregunta.imagen.datos) {
+                    if (pregunta.imagenRuta && imagenesRecibidas.has(pregunta.imagenRuta)) {
                         // La imagen llega del presentador por la conexión directa, no de internet.
-                        urlImagenRecibida = URL.createObjectURL(new Blob([pregunta.imagen.datos], { type: pregunta.imagen.tipo || 'image/webp' }));
-                        preguntaJugadorImagen.src = urlImagenRecibida;
+                        preguntaJugadorImagen.src = imagenesRecibidas.get(pregunta.imagenRuta);
                         preguntaJugadorImagen.classList.remove('hidden');
                     } else if (pregunta.imagenUrl && pregunta.imagenUrl.trim() !== '') {
                         preguntaJugadorImagen.src = pregunta.imagenUrl;
@@ -576,7 +612,14 @@
                 }
                 grid.appendChild(btn);
             }
-            mostrarPantalla('pantalla-pregunta');
+            if (pregunta.esperarInicio) {
+                // Se prepara oculta; aparece cuando el presentador da la salida a todos.
+                preguntaPreparada = pregunta.indice;
+                avisarPreguntaLista(pregunta.indice);
+            } else {
+                preguntaPreparada = null;
+                mostrarPantalla('pantalla-pregunta');
+            }
         }
         
         function enviarRespuestaUnica(indice) {

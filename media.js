@@ -350,6 +350,66 @@
         return { total: pendientes.length, encontradas, fallidas };
     }
 
+    // ------------------------------------------ imágenes puestas como dirección
+    const esVideo = (url) => /\.(mp4|webm|ogg|mov)(\?|$)/i.test(url) || /(^|\.)(youtube\.com|youtu\.be|vimeo\.com)\//i.test(url.replace(/^https?:\/\//, ''));
+
+    /*
+     * Descarga una imagen dada por su dirección, si su web deja leerla desde
+     * otra (CORS). Devuelve el Blob o null. No espera más de «ms».
+     */
+    async function leerImagenDeDireccion(url, ms = 8000) {
+        if (esVideo(url)) return null;
+        const control = new AbortController();
+        const reloj = setTimeout(() => control.abort(), ms);
+        try {
+            const r = await fetch(url, { mode: 'cors', signal: control.signal });
+            if (!r.ok || !/^image\//i.test(r.headers.get('content-type') || '')) return null;
+            return await r.blob();
+        } catch (error) {
+            return null; // la web no lo permite, o no responde
+        } finally {
+            clearTimeout(reloj);
+        }
+    }
+
+    /* ¿Se puede copiar esta imagen al cuestionario para mandarla a los móviles? */
+    async function sePuedeCopiar(url) {
+        return !!(await leerImagenDeDireccion(url));
+    }
+
+    /*
+     * Copia al paquete las imágenes de «preguntas» que son una dirección, si su
+     * web lo permite: así llegan a los móviles por la conexión directa. Las que
+     * no se pueden copiar (y los vídeos) se quedan como estaban.
+     */
+    async function copiarImagenesDeDireccion(preguntas, imagenes, { alProgresar } = {}) {
+        const conDireccion = preguntas.filter((p) => clasificarImagen(p.imagen_url).tipo === 'url' && !esVideo(p.imagen_url.trim()));
+        const copiadas = new Map(); // la misma dirección en varias preguntas se descarga una vez
+        let hechas = 0;
+        await Promise.all(conDireccion.map(async (p) => {
+            const url = p.imagen_url.trim();
+            if (!copiadas.has(url)) {
+                copiadas.set(url, (async () => {
+                    const blob = await leerImagenDeDireccion(url);
+                    if (!blob) return null;
+                    try {
+                        const reducida = await reducirImagen(blob);
+                        const ruta = nuevaRuta(reducida.extension);
+                        imagenes.set(ruta, reducida.blob);
+                        return ruta;
+                    } catch (error) {
+                        return null;
+                    }
+                })());
+            }
+            const ruta = await copiadas.get(url);
+            if (ruta) p.imagen_url = ruta;
+            hechas++;
+            if (alProgresar) alProgresar(hechas, conDireccion.length);
+        }));
+        return { total: conDireccion.length, copiadas: conDireccion.filter((p) => clasificarImagen(p.imagen_url).tipo === 'paquete').length };
+    }
+
     // ----------------------------------------------- archivos y paquete
     /*
      * Abre un .csv o un .zip de QPlay. Devuelve { csv, imagenes: Map ruta → Blob }.
@@ -445,6 +505,9 @@
         elegirImagen,
         traerDeCommons,
         resolverBusquedas,
+        esVideo,
+        sePuedeCopiar,
+        copiarImagenesDeDireccion,
         leerArchivo,
         crearPaquete,
         descargarArchivo,

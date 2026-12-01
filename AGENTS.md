@@ -36,5 +36,6 @@
 - Name new audio sequentially (`09.mp3`) and describe trigger logic in the pull request.
 - If the CSV schema changes, revise `ejemplo.csv` and the AI prompt text so contributors stay aligned.
 - CSV columns: `Tipo;Pregunta;R1;R2;R3;R4;Tiempo;Correcta;URL Imagen;Créditos imagen`. The last one is optional (older files have 9 columns). `URL Imagen` holds a URL, an `imagenes/…` path inside the zip, or words to search on Wikimedia Commons (what the AI writes).
-- Players get packaged images as an `ArrayBuffer` (800 px) over the PeerJS connection; keep it that way so phones never fetch images from third parties.
+- Players get packaged images as an `ArrayBuffer` (800 px) over the PeerJS connection, sent in advance when they join; keep it that way so phones never fetch images from third parties. URL images are copied into the package when CORS allows; otherwise (and videos) they only show on the projector.
+- Fairness: a question with an image on phones starts only when every phone reports `pregunta_lista` (max 3 s), then the presenter broadcasts `empezar` and starts the timer. Do not reveal questions on phones before that.
 - Architecture decisions (ADR, in Spanish) live in `docs/adr/`, indexed in its `README.md`.

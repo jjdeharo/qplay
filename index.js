@@ -93,6 +93,14 @@ let imagenesPartida = new Map();
 const urlsImagenes = new Map();
 const imagenesJugador = new Map();
 const LADO_IMAGEN_JUGADOR = 800;
+// Para que nadie empiece con ventaja, el tiempo corre cuando todos los móviles
+// tienen la pregunta en pantalla con su imagen, o como mucho a los 3 s.
+const ESPERA_MAXIMA_MOVILES_MS = 3000;
+let cuentaAtrasIniciada = true;
+let pendientesListos = new Set();
+let esperaMovilesTimeout = null;
+let avisoEsperaTimeout = null;
+const esperaMovilesEl = document.getElementById('espera-moviles');
 const estadoCargaEl = document.getElementById('estado-carga');
 const creditosImagenEl = document.getElementById('creditos-imagen');
 // --- Estado del audio ---
@@ -368,20 +376,23 @@ function contarRespuestasVisibles(pregunta) {
 function construirPayloadPreguntaParaJugadores(pregunta, numRespuestasVisibles, respuestasParaJugador = null) {
     const payload = {
         numRespuestas: numRespuestasVisibles,
-        tipo: pregunta.tipo
+        tipo: pregunta.tipo,
+        indice: preguntaActualIndex
     };
 
     if (debeEnviarPreguntaCompletaAJugadores() && Array.isArray(respuestasParaJugador)) {
         payload.texto = pregunta.pregunta || '';
         payload.respuestas = respuestasParaJugador;
+        // A los móviles solo van las imágenes del paquete, por la conexión directa:
+        // así les llegan a todos. Las que siguen siendo una dirección de una web
+        // que no deja copiarlas, y los vídeos, se ven solo en el proyector.
         const claseImagen = QPlayMedia.clasificarImagen(pregunta.imagen_url);
         if (claseImagen.tipo === 'paquete' && imagenesJugador.has(claseImagen.ruta)) {
-            // La imagen viaja por la misma conexión directa que la pregunta.
+            payload.imagenRuta = claseImagen.ruta;
             payload.imagen = imagenesJugador.get(claseImagen.ruta);
-        } else if (claseImagen.tipo === 'url') {
-            payload.imagenUrl = claseImagen.url;
+            payload.creditos = textoCreditos(pregunta.creditos);
+            payload.esperarInicio = true;
         }
-        if (payload.imagen || payload.imagenUrl) payload.creditos = textoCreditos(pregunta.creditos);
     }
 
     return payload;
@@ -393,6 +404,89 @@ function textoCreditos(creditos) {
         if (/commons\.wikimedia\.org/.test(url)) return 'Wikimedia Commons';
         try { return new URL(url).hostname.replace(/^www\./, ''); } catch (e) { return url; }
     }).trim();
+}
+
+/* Manda la pregunta a un móvil; la imagen solo si no se la había mandado ya. */
+function enviarPreguntaAJugador(jugador, payload) {
+    if (!jugador || !jugador.conn || !payload) return;
+    const mensaje = Object.assign({}, payload);
+    if (mensaje.imagenRuta) {
+        if (!jugador.imagenesEnviadas) jugador.imagenesEnviadas = new Set();
+        if (jugador.imagenesEnviadas.has(mensaje.imagenRuta)) delete mensaje.imagen;
+        else jugador.imagenesEnviadas.add(mensaje.imagenRuta);
+    }
+    if (cuentaAtrasIniciada) mensaje.esperarInicio = false;
+    jugador.conn.send({ tipo: 'pregunta', payload: mensaje });
+}
+
+/*
+ * Manda por adelantado a un móvil las imágenes de todo el cuestionario, en su
+ * orden, para que en cada pregunta solo viaje el texto y llegue a todos a la vez.
+ */
+function enviarImagenesAJugador(jugador) {
+    if (!jugador || !jugador.conn || !debeEnviarPreguntaCompletaAJugadores()) return;
+    if (!jugador.imagenesEnviadas) jugador.imagenesEnviadas = new Set();
+    cuestionario.forEach(p => {
+        const clase = QPlayMedia.clasificarImagen(p.imagen_url);
+        if (clase.tipo !== 'paquete' || !imagenesJugador.has(clase.ruta) || jugador.imagenesEnviadas.has(clase.ruta)) return;
+        jugador.imagenesEnviadas.add(clase.ruta);
+        jugador.conn.send({ tipo: 'imagen', payload: Object.assign({ ruta: clase.ruta }, imagenesJugador.get(clase.ruta)) });
+    });
+}
+
+function enviarImagenesATodos() {
+    Object.values(jugadores).forEach(j => { if (j.conectado && j.conn) enviarImagenesAJugador(j); });
+}
+
+function esperarMovilesYEmpezar() {
+    pendientesListos = new Set(Object.values(jugadores).filter(j => j.conectado && j.conn).map(j => j.nombre));
+    if (!pendientesListos.size) {
+        terminarEsperaMoviles();
+        return;
+    }
+    // El aviso solo sale si la espera se nota, para que no parpadee.
+    avisoEsperaTimeout = setTimeout(() => { if (esperaMovilesEl) esperaMovilesEl.classList.remove('hidden'); }, 1000);
+    esperaMovilesTimeout = setTimeout(terminarEsperaMoviles, ESPERA_MAXIMA_MOVILES_MS);
+}
+
+function cancelarEsperaMoviles() {
+    clearTimeout(esperaMovilesTimeout);
+    clearTimeout(avisoEsperaTimeout);
+    esperaMovilesTimeout = null;
+    avisoEsperaTimeout = null;
+    pendientesListos = new Set();
+    if (esperaMovilesEl) esperaMovilesEl.classList.add('hidden');
+}
+
+function terminarEsperaMoviles() {
+    if (cuentaAtrasIniciada) return;
+    cancelarEsperaMoviles();
+    cuentaAtrasIniciada = true;
+    if (estadoJuego !== 'jugando') return;
+    Object.values(jugadores).forEach(j => {
+        if (j.conectado && j.conn) j.conn.send({ tipo: 'empezar', payload: { indice: preguntaActualIndex } });
+    });
+    arrancarTemporizador();
+}
+
+function marcarMovilListo(nombre, indice) {
+    if (cuentaAtrasIniciada || indice !== preguntaActualIndex || !pendientesListos.has(nombre)) return;
+    pendientesListos.delete(nombre);
+    if (!pendientesListos.size) terminarEsperaMoviles();
+}
+
+function arrancarTemporizador() {
+    const temporizadorEl = document.getElementById('temporizador');
+    clearInterval(temporizadorInterval);
+    temporizadorInterval = setInterval(() => {
+        if (isPaused) return;
+        tiempoRestante--;
+        temporizadorEl.textContent = tiempoRestante;
+        setCircleDashoffset();
+        if (tiempoRestante <= 0) {
+            finalizarRonda();
+        }
+    }, 1000);
 }
 
 function mostrarEstadoCarga(texto) {
@@ -507,17 +601,15 @@ function generarCodigoCorto(longitud = 5) {
     return result;
 }
 
-function reenviarEstadoActual(conn) {
+function reenviarEstadoActual(jugador) {
+    const conn = jugador.conn;
     const pregunta = cuestionario[preguntaActualIndex];
     if (!pregunta) return;
 
     if (estadoJuego === 'jugando' || estadoJuego === 'mostrando_correcta') {
         const numRespuestasVisibles = contarRespuestasVisibles(pregunta);
         const payload = ultimoPayloadPregunta || construirPayloadPreguntaParaJugadores(pregunta, numRespuestasVisibles);
-        conn.send({
-            tipo: 'pregunta',
-            payload: payload
-        });
+        enviarPreguntaAJugador(jugador, payload);
     } else if (estadoJuego === 'leaderboard') {
         conn.send({ tipo: 'partida_iniciada' }); 
     }
@@ -754,25 +846,16 @@ function mostrarPregunta() {
     setCircleDashoffset();
     clearInterval(temporizadorInterval);
     temporizadorInterval = null;
-    temporizadorInterval = setInterval(() => {
-        if (isPaused) return;
-        tiempoRestante--;
-        temporizadorEl.textContent = tiempoRestante;
-        setCircleDashoffset();
-        if (tiempoRestante <= 0) {
-            finalizarRonda();
-        }
-    }, 1000);
+    cancelarEsperaMoviles();
+    const hayQueEsperar = !!payloadPregunta.esperarInicio;
+    cuentaAtrasIniciada = !hayQueEsperar;
     
     Object.values(conexiones).forEach(nombre => {
         const jugador = jugadores[nombre];
-        if (jugador.conectado && jugador.conn) {
-            jugador.conn.send({
-                tipo: 'pregunta',
-                payload: payloadPregunta
-            });
-        }
+        if (jugador.conectado && jugador.conn) enviarPreguntaAJugador(jugador, payloadPregunta);
     });
+    if (hayQueEsperar) esperarMovilesYEmpezar();
+    else arrancarTemporizador();
     actualizarEstadoJugadoresDisplay();
 }
 
@@ -795,6 +878,10 @@ function actualizarBotonPostPregunta() {
 }
 
 function finalizarRonda() {
+    if (!cuentaAtrasIniciada) {
+        cancelarEsperaMoviles();
+        cuentaAtrasIniciada = true;
+    }
     if (temporizadorInterval) {
         clearInterval(temporizadorInterval);
         temporizadorInterval = null;
@@ -1156,6 +1243,8 @@ function configurarNuevaConexion(conn) {
             gestionarRespuestaJugador(conn.peer, data.payload);
         } else if (data.tipo === 'ping') {
             conn.send({ tipo: 'pong' });
+        } else if (data.tipo === 'pregunta_lista') {
+            marcarMovilListo(conexiones[conn.peer], data.payload && data.payload.indice);
         }
     });
     conn.on('close', () => gestionarDesconexionJugador(conn.peer));
@@ -1187,6 +1276,7 @@ function gestionarConexionJugador(conn, nombre) {
     if (jugador) {
         jugador.conectado = true;
         jugador.conn = conn;
+        jugador.imagenesEnviadas = new Set(); // conexión nueva: el móvil no tiene ninguna
     } else {
         jugador = {
             nombre: nombre,
@@ -1201,12 +1291,13 @@ function gestionarConexionJugador(conn, nombre) {
     }
     conexiones[conn.peer] = nombre;
     if (estadoJuego === 'jugando' || estadoJuego === 'mostrando_correcta' || estadoJuego === 'leaderboard') {
-        reenviarEstadoActual(jugador.conn);
+        reenviarEstadoActual(jugador);
     } else {
         jugador.conn.send({
             tipo: 'confirmacion_join'
         });
     }
+    enviarImagenesAJugador(jugador);
     actualizarListaJugadores();
     actualizarEstadoJugadoresDisplay();
     guardarEstadoJuego();
@@ -1235,6 +1326,10 @@ function gestionarDesconexionJugador(peerId) {
         jugadores[nombre].conectado = false;
         jugadores[nombre].conn = null;
         delete conexiones[peerId];
+        if (pendientesListos.has(nombre)) {
+            pendientesListos.delete(nombre);
+            if (!pendientesListos.size) terminarEsperaMoviles();
+        }
         if (estadoJuego === 'carga' || estadoJuego === 'lobby') {
             actualizarListaJugadores();
         } else {
@@ -1310,6 +1405,11 @@ async function procesarYEmpezar(csvText, imagenes = new Map()) {
     // Las imágenes que la IA dejó como búsqueda se traen de Wikimedia Commons.
     const resultado = await QPlayMedia.resolverBusquedas(cuestionario, imagenes, {
         alProgresar: (hechas, total) => mostrarEstadoCarga(t('images_resolving', { hechas, total }))
+    });
+    // Las que son una dirección se copian al paquete si su web lo permite, para
+    // mandarlas a los móviles; si no, se verán solo en el proyector.
+    await QPlayMedia.copiarImagenesDeDireccion(cuestionario, imagenes, {
+        alProgresar: () => mostrarEstadoCarga(t('images_preparing'))
     });
     if (imagenes.size) {
         mostrarEstadoCarga(t('images_preparing'));
@@ -1436,6 +1536,10 @@ if(modalAñadirJugador) modalAñadirJugador.addEventListener('click', (e) => {
 });
 
 if(iniciarJuegoBtn) iniciarJuegoBtn.addEventListener('click', iniciarJuego);
+// Si se activa «Enviar pregunta a los móviles» con jugadores ya dentro, se les mandan las imágenes.
+if(opcionPreguntasJugadoresEl) opcionPreguntasJugadoresEl.addEventListener('change', () => {
+    if (opcionPreguntasJugadoresEl.checked) enviarImagenesATodos();
+});
 if(siguientePreguntaBtn) siguientePreguntaBtn.addEventListener('click', avanzarPregunta);
 if(pausaBtn) pausaBtn.addEventListener('click', gestionarPausa);
 if(saltarTiempoBtn) saltarTiempoBtn.addEventListener('click', finalizarRonda);

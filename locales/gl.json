@@ -204,5 +204,8 @@
     "images_some_failed": "{fallidas} preguntas quedan sen imaxe: Wikimedia Commons non deu ningunha ou non responde.",
     "error_zip_format": "Non se puido abrir o ficheiro: ten que ser un cuestionario de QPlay (.csv ou .zip).",
     "ia_preview_commons": "Wikimedia Commons: «{termino}»",
-    "ia_preview_commons_none": "Wikimedia Commons non ten ningunha imaxe libre para «{termino}»: a pregunta irá sen imaxe."
+    "ia_preview_commons_none": "Wikimedia Commons non ten ningunha imaxe libre para «{termino}»: a pregunta irá sen imaxe.",
+    "editor_image_projector_only": "Esta imaxe só se verá no proxector: a súa web non deixa copiala para mandala aos móbiles. Para que chegue tamén aos móbiles, gárdaa no teu equipo e usa «Subir imaxe».",
+    "editor_video_projector_only": "Os vídeos só se ven no proxector.",
+    "waiting_phones": "Agardando a que os móbiles teñan a pregunta…"
 }

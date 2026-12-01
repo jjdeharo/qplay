@@ -40,10 +40,25 @@ móvil la descargaba por su cuenta del sitio donde estuviera.
   sola, la aplicación prefiere una imagen sin rótulos en otro idioma: se salta
   las que llevan al final del nombre un código de idioma distinto del de la
   página o del inglés (`… diagram bg.jpg`), si hay otra.
-- **A los móviles, por la conexión directa**: el presentador prepara al cargar
-  una versión de 800 px (WebP, calidad 0,75) de cada imagen y la manda con la
-  pregunta, como `ArrayBuffer`, por la misma conexión de PeerJS. Las imágenes
-  que siguen siendo una dirección se mandan como antes.
+- **Todos los móviles reciben lo mismo y a la vez** (si una imagen llegara a
+  unos y a otros no, o más tarde, podría influir en sus respuestas):
+  - A los móviles solo van imágenes del paquete, por la conexión directa de
+    PeerJS: el presentador prepara al cargar una versión de 800 px (WebP,
+    calidad 0,75) de cada una y la manda como `ArrayBuffer`.
+  - Se mandan **por adelantado**, al entrar cada móvil en la sala (o al activar
+    «Enviar pregunta a los móviles»), en el orden del cuestionario. En cada
+    pregunta solo viaja el texto; la imagen va con ella únicamente al móvil que
+    aún no la tenga (uno que se ha reconectado).
+  - **Salida común**: el móvil prepara la pregunta sin mostrarla y avisa
+    (`pregunta_lista`) cuando su imagen ya se ve. El presentador da la salida
+    (`empezar`) cuando están todos, o a los 3 s como mucho para no parar la
+    clase, y solo entonces empieza a correr el tiempo. Si la espera pasa de 1 s,
+    el presentador lo dice en pantalla. Las preguntas sin imagen en el móvil no
+    esperan.
+  - Al cargar el cuestionario, el presentador **copia al paquete las imágenes
+    puestas como dirección** si su web lo permite (CORS). Las que no se pueden
+    copiar, y los vídeos, se ven **solo en el proyector**, que mira toda la
+    clase. El editor lo avisa al poner la dirección y sugiere «Subir imagen».
 - **Para reanudar la partida**, el presentador guarda las imágenes en IndexedDB
   (base `qplay`, almacén `imagenes`), como `ArrayBuffer` con su tipo; el estado
   de la partida en `localStorage` solo lleva las rutas.
@@ -61,6 +76,11 @@ móvil la descargaba por su cuenta del sitio donde estuviera.
   tendría que descargarla de Wikimedia, y en clase sin internet no se vería.
 - **Mostrar la imagen solo al presentador**: era la vía mínima si la conexión no
   aguantaba las imágenes; las pruebas dicen que aguanta.
+- **Que cada móvil descargue de internet las imágenes de dirección**: en unos
+  podría cargar y en otros no (un filtro del centro, la cobertura), y eso
+  cambiaría las condiciones de la pregunta.
+- **Esperar sin límite a que todos los móviles estén listos**: un móvil colgado
+  pararía la partida.
 - **Un formulario en el asistente para pedir o no imágenes**: decide la IA, que
   es quien sabe si una imagen ayuda a esa pregunta.
 
@@ -75,6 +95,11 @@ móvil la descargaba por su cuenta del sitio donde estuviera.
   y solo se manda el término de búsqueda.
 - Si Commons no da ninguna imagen o no responde, la pregunta se queda sin imagen
   y se avisa; en el editor se puede elegir a mano con «Editar».
+- Con imágenes en los móviles, el tiempo de cada pregunta empieza unas décimas
+  más tarde (lo que tardan los móviles en avisar), igual para todos.
+- Las opciones de la partida se recuerdan en el navegador del presentador
+  (`qplay_opciones_partida`): antes, al recargar a mitad de partida, se perdía
+  «Enviar pregunta a los móviles» y los móviles dejaban de recibir la pregunta.
 
 ## Evidencia
 
@@ -112,5 +137,13 @@ móvil la descargaba por su cuenta del sitio donde estuviera.
   y con el CSV de la IA cargado directamente): el jugador recibe la imagen de
   800 px por la conexión y sus créditos; tras recargar el presentador a mitad de
   partida, la imagen sigue ahí.
-- 25 jugadores a la vez en el mismo equipo: la imagen (49 KB) llegó a todos en
-  1,2 s. Falta comprobarlo en un aula real con wifi.
+- 25 jugadores a la vez en el mismo equipo, con las imágenes mandadas en la
+  sala: antes de empezar las tenían los 25; la salida se dio a 1,0 s de pulsar
+  «Empezar» y los 25 vieron la pregunta con su imagen en una franja de 15 ms,
+  ninguno antes de la salida. Con un solo móvil, la salida llega a 0,3 s.
+- Un móvil que no avisa nunca: la salida se da a los 3,3 s para todos a la vez.
+- Imágenes de dirección: las de Commons y Pixabay (que envían
+  `Access-Control-Allow-Origin: *`) se copian al paquete; la de debian.org
+  (sin ese permiso) se ve en el proyector y no en el móvil, y el editor lo
+  avisa; con un vídeo de YouTube, el editor dice que solo se ve en el proyector.
+- Falta comprobarlo en un aula real con wifi y móviles de verdad.
