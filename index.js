@@ -44,6 +44,32 @@ const iconoVolumenActivo = document.getElementById('icono-volumen-activo');
 const iconoVolumenMute = document.getElementById('icono-volumen-mute');
 
 const VOLUME_STORAGE_KEY = 'qplay_volumen';
+// Las opciones de la partida (sala de espera) se recuerdan en este navegador:
+// sobreviven a una recarga a mitad de partida y valen para la siguiente.
+const OPCIONES_STORAGE_KEY = 'qplay_opciones_partida';
+const IDS_OPCIONES = ['opcion-preguntas-aleatorias', 'opcion-respuestas-aleatorias', 'opcion-mostrar-preguntas-jugadores', 'opcion-puntuaciones-intermedias'];
+
+function restaurarOpcionesPartida() {
+    let guardadas = {};
+    try { guardadas = JSON.parse(localStorage.getItem(OPCIONES_STORAGE_KEY) || '{}'); } catch (e) { guardadas = {}; }
+    IDS_OPCIONES.forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        if (typeof guardadas[id] === 'boolean') el.checked = guardadas[id];
+        el.addEventListener('change', guardarOpcionesPartida);
+    });
+}
+
+function guardarOpcionesPartida() {
+    const opciones = {};
+    IDS_OPCIONES.forEach(id => {
+        const el = document.getElementById(id);
+        if (el) opciones[id] = el.checked;
+    });
+    localStorage.setItem(OPCIONES_STORAGE_KEY, JSON.stringify(opciones));
+}
+
+restaurarOpcionesPartida();
 const MUTE_STORAGE_KEY = 'qplay_muted';
 
 // --- State ---
