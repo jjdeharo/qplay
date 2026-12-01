@@ -56,9 +56,10 @@
                 <button id="cargar-ejemplo-btn" class="text-gray-300 hover:text-white text-sm mt-4 pt-2 transition-colors" data-i18n-key="load_example_button">
                     o cargar un ejemplo
                 </button>
+                <p id="estado-carga" class="hidden text-gray-100 text-base" role="status" aria-live="polite"></p>
             </div>
         </div>
-        <input type="file" id="csv-file-input" class="hidden" accept=".csv">
+        <input type="file" id="csv-file-input" class="hidden" accept=".csv,.zip,text/csv,application/zip">
     </div>
 
     <div id="pantalla-lobby" class="pantalla min-h-screen w-full flex-col p-4 md:p-8">
@@ -150,6 +151,7 @@
             <div class="flex flex-col items-center text-center">
                 <h2 id="texto-pregunta" class="text-5xl font-bold mb-6"></h2>
                 <img id="imagen-pregunta" src="" alt="Imagen de la pregunta" class="max-h-80 rounded-lg shadow-lg mb-8 hidden">
+                <p id="creditos-imagen" class="hidden -mt-6 mb-6 text-sm text-gray-200 opacity-80"></p>
                 <video id="video-pregunta" class="max-h-80 rounded-lg shadow-lg mb-8 hidden" controls playsinline></video>
                 <iframe id="embed-pregunta" class="rounded-lg shadow-lg mb-8 hidden" style="width:100%; max-width: 960px; aspect-ratio: 16 / 9;" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>
             </div>
@@ -202,6 +204,7 @@
     </div>
     
     <script src="i18n.js"></script>
+    <script src="media.js"></script>
     <script src="index.js"></script>
 </body>
 </html>

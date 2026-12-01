@@ -4,6 +4,7 @@
 - `index.html` hosts the presenter dashboard, wiring `index.js`, `index.css`, and CDN-delivered libraries.
 - `jugador.html`, `editor.html`, and `editor_ia.html` cover player access and quiz creation; keep shared styling tweaks in `index.css`.
 - Game flow lives in `index.js`, while localization flows through `i18n.js` plus the `locales/*.json` bundles.
+- `media.js` (global `QPlayMedia`) is shared by the presenter, the editor and the AI assistant: zip package (`cuestionario.csv` + `imagenes/`), image scaling, Wikimedia Commons search and the presenter's IndexedDB store. See ADR 2 before touching images.
 - Assets include `musica/` background loops and the `ejemplo.csv` sample quiz; leave filenames and headers intact.
 
 ## Build, Test, and Development Commands
@@ -34,3 +35,6 @@
 - Update every locale together; keep placeholder tokens such as `{current}` intact and documented.
 - Name new audio sequentially (`09.mp3`) and describe trigger logic in the pull request.
 - If the CSV schema changes, revise `ejemplo.csv` and the AI prompt text so contributors stay aligned.
+- CSV columns: `Tipo;Pregunta;R1;R2;R3;R4;Tiempo;Correcta;URL Imagen;Créditos imagen`. The last one is optional (older files have 9 columns). `URL Imagen` holds a URL, an `imagenes/…` path inside the zip, or words to search on Wikimedia Commons (what the AI writes).
+- Players get packaged images as an `ArrayBuffer` (800 px) over the PeerJS connection; keep it that way so phones never fetch images from third parties.
+- Architecture decisions (ADR, in Spanish) live in `docs/adr/`, indexed in its `README.md`.

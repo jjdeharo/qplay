@@ -114,6 +114,7 @@
             <div id="pregunta-jugador-contenedor" class="glass-card w-full p-4 rounded-xl mb-4 hidden">
                 <h2 id="pregunta-jugador-texto" class="text-2xl font-bold text-center leading-snug"></h2>
                 <img id="pregunta-jugador-imagen" src="" alt="" class="mt-3 max-h-56 mx-auto rounded-lg shadow-lg hidden">
+                <p id="pregunta-jugador-creditos" class="hidden mt-1 text-xs opacity-70"></p>
             </div>
             <div id="respuestas-grid" class="grid grid-cols-2 grid-rows-2 gap-3 w-full flex-grow">
             </div>
@@ -497,6 +498,8 @@
             }
         }
 
+        let urlImagenRecibida = '';
+
         function mostrarPantallaPregunta(pregunta) {
             if (!pregunta) return;
             const grid = document.getElementById('respuestas-grid');
@@ -504,7 +507,8 @@
             const simbolos = ['▲', '◆', '●', '■'];
             respuestasSeleccionadas = [];
 
-            const mostrarTextoPregunta = (pregunta.texto && pregunta.texto.trim() !== '') || (pregunta.imagenUrl && pregunta.imagenUrl.trim() !== '');
+            const tieneImagen = !!(pregunta.imagen && pregunta.imagen.datos) || !!(pregunta.imagenUrl && pregunta.imagenUrl.trim() !== '');
+            const mostrarTextoPregunta = (pregunta.texto && pregunta.texto.trim() !== '') || tieneImagen;
             if (preguntaJugadorContenedor) {
                 if (preguntaJugadorTexto) {
                     preguntaJugadorTexto.innerHTML = '';
@@ -513,13 +517,27 @@
                     }
                 }
                 if (preguntaJugadorImagen) {
-                    if (pregunta.imagenUrl && pregunta.imagenUrl.trim() !== '') {
+                    if (urlImagenRecibida) {
+                        URL.revokeObjectURL(urlImagenRecibida);
+                        urlImagenRecibida = '';
+                    }
+                    if (pregunta.imagen && pregunta.imagen.datos) {
+                        // La imagen llega del presentador por la conexión directa, no de internet.
+                        urlImagenRecibida = URL.createObjectURL(new Blob([pregunta.imagen.datos], { type: pregunta.imagen.tipo || 'image/webp' }));
+                        preguntaJugadorImagen.src = urlImagenRecibida;
+                        preguntaJugadorImagen.classList.remove('hidden');
+                    } else if (pregunta.imagenUrl && pregunta.imagenUrl.trim() !== '') {
                         preguntaJugadorImagen.src = pregunta.imagenUrl;
                         preguntaJugadorImagen.classList.remove('hidden');
                     } else {
-                        preguntaJugadorImagen.src = '';
+                        preguntaJugadorImagen.removeAttribute('src');
                         preguntaJugadorImagen.classList.add('hidden');
                     }
+                }
+                const creditosEl = document.getElementById('pregunta-jugador-creditos');
+                if (creditosEl) {
+                    creditosEl.textContent = tieneImagen && pregunta.creditos ? pregunta.creditos : '';
+                    creditosEl.classList.toggle('hidden', !creditosEl.textContent);
                 }
                 if (mostrarTextoPregunta) {
                     preguntaJugadorContenedor.classList.remove('hidden');

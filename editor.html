@@ -49,11 +49,11 @@
     <div class="w-full max-w-4xl mx-auto p-4">
         <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-lg p-6 md:p-8 relative">
             <header class="mb-8">
-                <div class="flex justify-between items-center mb-6">
+                <div class="flex flex-wrap justify-between items-center gap-2 mb-6">
                     <a href="index.html" class="text-sm font-semibold text-indigo-600 dark:text-indigo-400 hover:underline" data-i18n-key="back_to_qplay_button">Volver a QPlay</a>
             
-                    <div class="flex items-center space-x-4">
-                        <div id="lang-selector" class="flex space-x-1 bg-white/50 dark:bg-black/50 backdrop-blur-sm p-2 rounded-lg"></div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <div id="lang-selector" class="flex flex-wrap space-x-1 bg-white/50 dark:bg-black/50 backdrop-blur-sm p-2 rounded-lg"></div>
                         <button id="theme-toggle" class="p-2 rounded-full text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors">
                             <svg id="theme-icon-sun" class="h-6 w-6 hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"></path></svg>
                             <svg id="theme-icon-moon" class="h-6 w-6 hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"></path></svg>
@@ -118,9 +118,37 @@
 
                             <textarea id="pregunta" rows="5" class="w-full bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-b-md p-2 text-gray-900 dark:text-white focus:ring-0" data-i18n-key="editor_question_placeholder" placeholder="Escribe texto y fórmulas..."></textarea>
                         </div>
-                        <div>
-                            <label for="imagen_url" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1" data-i18n-key="editor_image_url_label">URL de imagen o vídeo (opcional)</label>
-                            <input type="url" id="imagen_url" class="w-full bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-md p-2 text-gray-900 dark:text-white focus:ring-2 focus:ring-indigo-500" data-i18n-key="editor_image_url_placeholder" placeholder="https://ejemplo.com/imagen.png o https://ejemplo.com/video.mp4">
+                        <div id="bloque-imagen">
+                            <span class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1" data-i18n-key="editor_image_url_label">Imagen o vídeo (opcional)</span>
+                            <figure id="imagen-vista" class="hidden mb-2">
+                                <img id="imagen-miniatura" src="" alt="" class="rounded-md max-h-40 border border-gray-300 dark:border-gray-600">
+                                <figcaption id="imagen-info" class="text-xs text-gray-600 dark:text-gray-400 mt-1"></figcaption>
+                            </figure>
+                            <div class="flex flex-wrap gap-2 mb-2">
+                                <button type="button" id="btn-subir-imagen" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-md text-sm font-medium bg-indigo-100 text-indigo-800 hover:bg-indigo-200 dark:bg-indigo-900 dark:text-indigo-100 dark:hover:bg-indigo-800" data-i18n-title-key="editor_upload_image_tooltip" title="Elige una imagen de tu equipo; se reduce para que el cuestionario pese poco">
+                                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M12 4v12m0-12l-4 4m4-4l4 4"/></svg>
+                                    <span data-i18n-key="editor_upload_image_button">Subir imagen</span>
+                                </button>
+                                <button type="button" id="btn-buscar-commons" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-md text-sm font-medium bg-indigo-100 text-indigo-800 hover:bg-indigo-200 dark:bg-indigo-900 dark:text-indigo-100 dark:hover:bg-indigo-800" data-i18n-title-key="editor_search_commons_tooltip" title="Busca imágenes con licencia libre; la autoría y la licencia se guardan con la pregunta">
+                                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="M20 20l-3.5-3.5"/></svg>
+                                    <span data-i18n-key="editor_search_commons_button">Buscar en Wikimedia Commons</span>
+                                </button>
+                                <button type="button" id="btn-quitar-imagen" class="hidden inline-flex items-center gap-1 px-3 py-1.5 rounded-md text-sm font-medium bg-gray-200 text-gray-800 hover:bg-gray-300 dark:bg-gray-700 dark:text-gray-100 dark:hover:bg-gray-600" data-i18n-title-key="editor_remove_image_tooltip" title="La pregunta se queda sin imagen">
+                                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></svg>
+                                    <span data-i18n-key="editor_remove_image_button">Quitar imagen</span>
+                                </button>
+                            </div>
+                            <input type="file" id="imagen-archivo" class="hidden" accept="image/*">
+                            <div id="panel-commons" class="hidden mb-2 p-3 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800">
+                                <div class="flex gap-2">
+                                    <input type="search" id="commons-termino" class="flex-1 min-w-0 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-md p-2 text-gray-900 dark:text-white" data-i18n-key="editor_commons_search_placeholder" placeholder="Qué imagen buscas">
+                                    <button type="button" id="commons-buscar" class="px-3 rounded-md bg-indigo-600 hover:bg-indigo-700 text-white font-semibold" data-i18n-key="editor_commons_search_go">Buscar</button>
+                                </div>
+                                <p id="commons-estado" class="text-xs text-gray-600 dark:text-gray-400 mt-2" data-i18n-key="editor_commons_hint">Solo imágenes con licencia libre. La autoría y la licencia se guardan con la pregunta.</p>
+                                <div id="commons-resultados" class="grid grid-cols-3 gap-2 mt-2"></div>
+                            </div>
+                            <input type="text" id="imagen_url" inputmode="url" class="w-full bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-md p-2 text-gray-900 dark:text-white focus:ring-2 focus:ring-indigo-500" data-i18n-key="editor_image_url_placeholder" placeholder="o pega la dirección de una imagen o un vídeo">
+                            <input type="text" id="imagen-creditos" class="hidden mt-2 w-full bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-md p-2 text-sm text-gray-900 dark:text-white" data-i18n-key="editor_image_credits_placeholder" placeholder="Autoría y licencia de la imagen (opcional)">
                         </div>
                     </div>
                     <div class="space-y-3" id="respuestas-container">
@@ -139,15 +167,20 @@
 
             <div class="mb-8">
                 <h2 class="text-2xl font-bold mb-4 text-indigo-600 dark:text-indigo-400" data-i18n-key="editor_current_quiz_title">Cuestionario Actual</h2>
+                <div id="estado-editor" class="hidden mb-3 flex items-center gap-3 p-3 rounded-lg bg-indigo-50 text-indigo-900 dark:bg-indigo-950 dark:text-indigo-100 text-sm" role="status" aria-live="polite">
+                    <span id="estado-editor-texto" class="flex-1"></span>
+                    <button type="button" id="estado-editor-detener" class="hidden px-3 py-1 rounded-md bg-white text-indigo-800 border border-indigo-300 hover:bg-indigo-100 dark:bg-gray-800 dark:text-indigo-100 dark:border-indigo-700" data-i18n-key="editor_stop_button">Detener</button>
+                    <button type="button" id="estado-editor-cerrar" class="hidden px-2 text-lg leading-none" aria-label="Cerrar" data-i18n-title-key="editor_close_tooltip" title="Cerrar">×</button>
+                </div>
                 <div id="lista-preguntas" class="space-y-3 bg-gray-50 dark:bg-gray-900 p-4 rounded-lg max-h-[80vh] overflow-y-auto pr-2">
                     <p class="text-gray-500 dark:text-gray-400" data-i18n-key="editor_no_questions_yet">Aún no has añadido ninguna pregunta.</p>
                 </div>
             </div>
 
             <div class="flex flex-col md:flex-row gap-4">
-                <button id="guardar-csv" class="w-full bg-green-600 hover:bg-green-700 text-white font-bold py-3 px-4 rounded-lg transition-colors" data-i18n-key="editor_save_csv_button">Guardar en CSV</button>
-                <button id="cargar-csv" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-4 rounded-lg transition-colors" data-i18n-key="editor_load_csv_button">Cargar desde CSV</button>
-                <input type="file" id="csv-file-input" class="hidden" accept=".csv">
+                <button id="guardar-csv" class="w-full bg-green-600 hover:bg-green-700 text-white font-bold py-3 px-4 rounded-lg transition-colors" data-i18n-key="editor_save_csv_button" data-i18n-title-key="editor_save_tooltip" title="Con imágenes subidas o de Wikimedia Commons se guarda un .zip con el CSV y las imágenes; si no, un .csv">Guardar cuestionario</button>
+                <button id="cargar-csv" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-4 rounded-lg transition-colors" data-i18n-key="editor_load_csv_button" data-i18n-title-key="editor_load_tooltip" title="Abre un cuestionario guardado (.csv o .zip con imágenes)">Abrir cuestionario</button>
+                <input type="file" id="csv-file-input" class="hidden" accept=".csv,.zip,text/csv,application/zip">
             </div>
         </div>
     </div>
@@ -169,6 +202,7 @@
     </footer>
 
     <script src="i18n.js"></script>
+    <script src="media.js"></script>
     <script>
         document.addEventListener('DOMContentLoaded', () => {
             // --- DOM REFERENCES ---
@@ -198,10 +232,203 @@
             const btnInlineMath = document.getElementById('btn-inline-math');
             const btnBlockMath = document.getElementById('btn-block-math');
             const previewPopover = document.getElementById('preview-popover');
+            const imagenVista = document.getElementById('imagen-vista');
+            const imagenMiniatura = document.getElementById('imagen-miniatura');
+            const imagenInfo = document.getElementById('imagen-info');
+            const imagenCreditosInput = document.getElementById('imagen-creditos');
+            const imagenArchivoInput = document.getElementById('imagen-archivo');
+            const btnSubirImagen = document.getElementById('btn-subir-imagen');
+            const btnBuscarCommons = document.getElementById('btn-buscar-commons');
+            const btnQuitarImagen = document.getElementById('btn-quitar-imagen');
+            const panelCommons = document.getElementById('panel-commons');
+            const commonsTermino = document.getElementById('commons-termino');
+            const commonsBuscar = document.getElementById('commons-buscar');
+            const commonsEstado = document.getElementById('commons-estado');
+            const commonsResultados = document.getElementById('commons-resultados');
+            const estadoEditor = document.getElementById('estado-editor');
+            const estadoEditorTexto = document.getElementById('estado-editor-texto');
+            const estadoEditorDetener = document.getElementById('estado-editor-detener');
+            const estadoEditorCerrar = document.getElementById('estado-editor-cerrar');
+            const M = window.QPlayMedia;
 
             // --- APP STATE ---
             let preguntas = [];
             let ultimoTiempoSeleccionado = 30;
+            // Imágenes que van dentro del cuestionario: ruta («imagenes/…») → Blob.
+            let imagenes = new Map();
+            const urlsObjeto = new Map();
+            // Imagen del formulario cuando es una del paquete (subida o de Commons).
+            let rutaImagenFormulario = '';
+            let detenerBusquedas = false;
+            let temporizadorEstado = null;
+
+            // --- IMÁGENES ---
+            const urlDeRuta = (ruta) => {
+                const blob = imagenes.get(ruta);
+                if (!blob) return '';
+                if (!urlsObjeto.has(ruta)) urlsObjeto.set(ruta, URL.createObjectURL(blob));
+                return urlsObjeto.get(ruta);
+            };
+
+            const mostrarEstado = (texto, { detener = false, efimero = false } = {}) => {
+                clearTimeout(temporizadorEstado);
+                estadoEditorTexto.textContent = texto;
+                estadoEditorDetener.classList.toggle('hidden', !detener);
+                estadoEditorCerrar.classList.toggle('hidden', detener);
+                estadoEditor.classList.remove('hidden');
+                if (efimero) temporizadorEstado = setTimeout(ocultarEstado, 8000);
+            };
+            const ocultarEstado = () => {
+                clearTimeout(temporizadorEstado);
+                estadoEditor.classList.add('hidden');
+            };
+
+            /* Créditos «Autor · Licencia · https://…»: texto con la dirección como enlace. */
+            const pintarCreditos = (elemento, creditos) => {
+                elemento.textContent = '';
+                String(creditos || '').split(/(https?:\/\/\S+)/).forEach((trozo) => {
+                    if (!trozo) return;
+                    if (/^https?:\/\//.test(trozo)) {
+                        const a = document.createElement('a');
+                        a.href = trozo;
+                        a.target = '_blank';
+                        a.rel = 'noopener';
+                        a.className = 'underline';
+                        a.textContent = /commons\.wikimedia\.org/.test(trozo) ? 'Wikimedia Commons' : trozo;
+                        elemento.appendChild(a);
+                    } else {
+                        elemento.appendChild(document.createTextNode(trozo));
+                    }
+                });
+            };
+
+            const actualizarVistaImagen = () => {
+                const valor = rutaImagenFormulario || imagenUrlInput.value.trim();
+                const clase = M.clasificarImagen(valor);
+                imagenUrlInput.classList.toggle('hidden', !!rutaImagenFormulario);
+                imagenCreditosInput.classList.toggle('hidden', clase.tipo === 'vacia' || clase.tipo === 'busqueda');
+                btnQuitarImagen.classList.toggle('hidden', clase.tipo === 'vacia');
+                imagenInfo.textContent = '';
+                if (clase.tipo === 'paquete') {
+                    imagenMiniatura.src = urlDeRuta(clase.ruta);
+                    imagenMiniatura.alt = t('editor_image_alt');
+                    imagenVista.classList.remove('hidden');
+                    const blob = imagenes.get(clase.ruta);
+                    if (blob) imagenInfo.textContent = M.tamanoLegible(blob.size);
+                } else if (clase.tipo === 'url' && !/\.(mp4|webm|ogg|mov)(\?|$)/i.test(clase.url) && !/youtu|vimeo/i.test(clase.url)) {
+                    imagenMiniatura.src = clase.url;
+                    imagenMiniatura.alt = t('editor_image_alt');
+                    imagenVista.classList.remove('hidden');
+                } else if (clase.tipo === 'busqueda') {
+                    imagenMiniatura.removeAttribute('src');
+                    imagenVista.classList.remove('hidden');
+                    imagenInfo.textContent = t('editor_image_pending', { termino: clase.termino });
+                } else {
+                    imagenMiniatura.removeAttribute('src');
+                    imagenVista.classList.add('hidden');
+                }
+                imagenMiniatura.classList.toggle('hidden', !imagenMiniatura.getAttribute('src'));
+            };
+
+            const ponerImagenPaquete = (ruta, blob, creditos, info) => {
+                imagenes.set(ruta, blob);
+                rutaImagenFormulario = ruta;
+                imagenUrlInput.value = '';
+                imagenCreditosInput.value = creditos || '';
+                actualizarVistaImagen();
+                if (info) imagenInfo.textContent = info;
+            };
+
+            const quitarImagen = () => {
+                rutaImagenFormulario = '';
+                imagenUrlInput.value = '';
+                imagenCreditosInput.value = '';
+                panelCommons.classList.add('hidden');
+                actualizarVistaImagen();
+            };
+
+            const subirImagen = async (archivo) => {
+                if (!archivo) return;
+                try {
+                    const reducida = await M.reducirImagen(archivo);
+                    const info = `${reducida.ancho} × ${reducida.alto} px · ${M.tamanoLegible(reducida.blob.size)}`;
+                    ponerImagenPaquete(M.nuevaRuta(reducida.extension), reducida.blob, '', info);
+                    panelCommons.classList.add('hidden');
+                } catch (error) {
+                    console.error(error);
+                    alert(t('editor_image_error'));
+                }
+            };
+
+            const abrirPanelCommons = (termino) => {
+                panelCommons.classList.remove('hidden');
+                if (termino !== undefined) commonsTermino.value = termino;
+                commonsTermino.focus();
+                if (commonsTermino.value.trim()) buscarEnCommons();
+            };
+
+            const buscarEnCommons = async () => {
+                const termino = commonsTermino.value.trim();
+                if (!termino) return;
+                commonsResultados.innerHTML = '';
+                commonsEstado.textContent = t('editor_commons_searching');
+                let resultados;
+                try {
+                    resultados = await M.buscarImagenes(termino, 9);
+                } catch (error) {
+                    console.warn(error);
+                    commonsEstado.textContent = t('editor_commons_error');
+                    return;
+                }
+                if (!resultados.length) {
+                    commonsEstado.textContent = t('editor_commons_no_results');
+                    return;
+                }
+                commonsEstado.textContent = t('editor_commons_pick');
+                resultados.forEach((r) => {
+                    const boton = document.createElement('button');
+                    boton.type = 'button';
+                    boton.className = 'block aspect-square overflow-hidden rounded-md border-2 border-transparent hover:border-indigo-500 focus:border-indigo-500 bg-gray-100 dark:bg-gray-700';
+                    boton.title = [r.titulo, r.autor, r.licencia].filter(Boolean).join(' · ');
+                    const img = document.createElement('img');
+                    img.src = r.miniatura;
+                    img.alt = r.titulo;
+                    img.loading = 'lazy';
+                    img.className = 'w-full h-full object-cover';
+                    boton.appendChild(img);
+                    boton.addEventListener('click', async () => {
+                        commonsEstado.textContent = t('editor_commons_downloading');
+                        try {
+                            const traida = await M.traerDeCommons(r);
+                            ponerImagenPaquete(traida.ruta, traida.blob, traida.creditos, M.tamanoLegible(traida.blob.size));
+                            panelCommons.classList.add('hidden');
+                            commonsResultados.innerHTML = '';
+                            commonsEstado.textContent = t('editor_commons_hint');
+                        } catch (error) {
+                            console.warn(error);
+                            commonsEstado.textContent = t('editor_commons_error');
+                        }
+                    });
+                    commonsResultados.appendChild(boton);
+                });
+            };
+
+            /* Busca en Commons las imágenes que la IA dejó como palabras de búsqueda. */
+            const resolverBusquedasPendientes = async () => {
+                const total = preguntas.filter((p) => M.clasificarImagen(p.imagen_url).tipo === 'busqueda').length;
+                if (!total) return;
+                detenerBusquedas = false;
+                const resultado = await M.resolverBusquedas(preguntas, imagenes, {
+                    alProgresar: (hechas, tot) => mostrarEstado(t('images_resolving', { hechas, total: tot }), { detener: true }),
+                    detener: () => detenerBusquedas
+                });
+                renderizarPreguntas();
+                if (resultado.fallidas || resultado.encontradas < resultado.total) {
+                    mostrarEstado(t('editor_resolved_some_failed', { encontradas: resultado.encontradas, total: resultado.total }));
+                } else {
+                    mostrarEstado(t('editor_resolved_images', { encontradas: resultado.encontradas }), { efimero: true });
+                }
+            };
             
             // --- EDITOR AND RENDERER ---
             const wrapText = (startTag, endTag) => {
@@ -347,7 +574,25 @@
                     questionEl.appendChild(textoPregunta);
 
                     // Imagen, vídeo local o embed (YouTube/Vimeo) si está presente
-                    if (p.imagen_url) {
+                    const claseImagen = M.clasificarImagen(p.imagen_url);
+                    if (claseImagen.tipo === 'paquete' || claseImagen.tipo === 'busqueda') {
+                        const figura = document.createElement('figure');
+                        figura.className = 'my-4';
+                        if (claseImagen.tipo === 'paquete' && imagenes.has(claseImagen.ruta)) {
+                            const imgEl = document.createElement('img');
+                            imgEl.src = urlDeRuta(claseImagen.ruta);
+                            imgEl.alt = t('editor_image_alt');
+                            imgEl.className = 'rounded-lg max-w-sm max-h-64';
+                            figura.appendChild(imgEl);
+                        }
+                        const pie = document.createElement('figcaption');
+                        pie.className = 'text-xs text-gray-600 dark:text-gray-400 mt-1';
+                        if (claseImagen.tipo === 'busqueda') pie.textContent = t('editor_image_pending', { termino: claseImagen.termino });
+                        else if (!imagenes.has(claseImagen.ruta)) pie.textContent = t('editor_image_missing', { ruta: claseImagen.ruta });
+                        else pintarCreditos(pie, p.creditos);
+                        figura.appendChild(pie);
+                        questionEl.appendChild(figura);
+                    } else if (p.imagen_url) {
                         const url = p.imagen_url.trim();
                         const obtenerEmbed = (rawUrl) => {
                             try {
@@ -402,9 +647,15 @@
                         } else {
                             const imgEl = document.createElement('img');
                             imgEl.src = url;
-                            imgEl.alt = 'Imagen de la pregunta';
+                            imgEl.alt = t('editor_image_alt');
                             imgEl.className = 'my-4 rounded-lg max-w-sm';
                             questionEl.appendChild(imgEl);
+                        }
+                        if (p.creditos) {
+                            const pie = document.createElement('p');
+                            pie.className = 'text-xs text-gray-600 dark:text-gray-400 -mt-3 mb-2';
+                            pintarCreditos(pie, p.creditos);
+                            questionEl.appendChild(pie);
                         }
                     }
 
@@ -478,6 +729,7 @@
                 tipoPreguntaSelect.value = 'quiz';
                 establecerTiempoFormulario(ultimoTiempoSeleccionado);
                 gestionarCambioTipoPregunta();
+                quitarImagen();
             };
             
             const iniciarEdicion = (index) => {
@@ -487,7 +739,14 @@
                 establecerTiempoFormulario(p.tiempo);
                 gestionarCambioTipoPregunta();
                 preguntaInput.value = p.pregunta;
-                imagenUrlInput.value = p.imagen_url;
+                const claseImagen = M.clasificarImagen(p.imagen_url);
+                rutaImagenFormulario = claseImagen.tipo === 'paquete' ? claseImagen.ruta : '';
+                imagenUrlInput.value = claseImagen.tipo === 'paquete' ? '' : (p.imagen_url || '');
+                imagenCreditosInput.value = p.creditos || '';
+                panelCommons.classList.add('hidden');
+                actualizarVistaImagen();
+                // Una imagen que la IA dejó por buscar: se abre la búsqueda para elegirla.
+                if (claseImagen.tipo === 'busqueda') abrirPanelCommons(claseImagen.termino);
                 respuestasInputs.forEach((input, i) => input.value = p.respuestas[i] || '');
                 correctasInputs.forEach((input, i) => input.checked = Array.isArray(p.correcta) ? p.correcta.includes(i) : (p.correcta === i));
                 
@@ -518,9 +777,11 @@
                     pregunta: preguntaInput.value.trim(), 
                     respuestas: respuestasInputs.map(input => input.value.trim()), 
                     correcta, 
-                    tiempo: tiempoFinal, 
-                    imagen_url: imagenUrlInput.value.trim() 
+                    tiempo: tiempoFinal,
+                    imagen_url: rutaImagenFormulario || imagenUrlInput.value.trim(),
+                    creditos: imagenCreditosInput.value.trim()
                 };
+                if (M.clasificarImagen(nuevaPregunta.imagen_url).tipo === 'vacia') nuevaPregunta.creditos = '';
                 if (index > -1) preguntas[index] = nuevaPregunta; 
                 else preguntas.push(nuevaPregunta); 
                 
@@ -571,7 +832,7 @@
                 return campos;
             };
 
-            const procesarContenidoCSV = (csvText, origen) => {
+            const procesarContenidoCSV = (csvText, origen, imagenesNuevas = new Map()) => {
                 const lineas = csvText.replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n').filter(l => l.trim() !== '');
                 const delimitador = detectarDelimitador(lineas[0] || '');
                 const esCabecera = (linea) => (linea || '').replace(/"/g, '').trim().toLowerCase().includes(`tipo${delimitador}pregunta`);
@@ -594,43 +855,66 @@
                         pregunta: campos[1], 
                         respuestas: campos.slice(2, 6), 
                         tiempo: parseInt(campos[6], 10) || 30, 
-                        correcta: correcta, 
-                        imagen_url: campos[8] || '' 
+                        correcta: correcta,
+                        imagen_url: campos[8] || '',
+                        creditos: campos[9] || ''
                     };
                 }).filter(p => p !== null && p.tipo && p.pregunta);
 
                 if(nuevasPreguntas.length > 0) {
                     preguntas = nuevasPreguntas;
+                    urlsObjeto.forEach((url) => URL.revokeObjectURL(url));
+                    urlsObjeto.clear();
+                    imagenes = imagenesNuevas;
                     renderizarPreguntas();
                     alert(t('alert_questions_loaded', {count: preguntas.length, source: origen}));
+                    resolverBusquedasPendientes();
                 } else if (origen) {
                     alert(t('alert_no_questions_found', {source: origen}));
                 }
             };
 
-            const guardarCSV = () => {
+            const comillas = (texto) => `"${String(texto || '').replace(/"/g, '""')}"`;
+
+            /* Con im\u00E1genes dentro, un .zip con el CSV y la carpeta imagenes/; si no, el .csv de siempre. */
+            const guardarCSV = async () => {
                 if (preguntas.length === 0) return alert(t('alert_no_questions_to_save'));
-                const headers = ['Tipo', 'Pregunta', 'R1', 'R2', 'R3', 'R4', 'Tiempo', 'Correcta', 'URL Imagen'];
+                const headers = ['Tipo', 'Pregunta', 'R1', 'R2', 'R3', 'R4', 'Tiempo', 'Correcta', 'URL Imagen', 'Cr\u00E9ditos imagen'];
                 const csvRows = preguntas.map(p => {
                     const correctaStr = Array.isArray(p.correcta) ? p.correcta.map(c => c + 1).join(',') : (p.correcta !== -1 ? p.correcta + 1 : '');
-                    const fila = [ p.tipo, `"${p.pregunta.replace(/"/g, '""')}"`, ...p.respuestas.map(r => `"${r.replace(/"/g, '""')}"`), p.tiempo, correctaStr, `"${p.imagen_url.replace(/"/g, '""')}"` ];
+                    const fila = [ p.tipo, comillas(p.pregunta), ...p.respuestas.map(comillas), p.tiempo, correctaStr, comillas(p.imagen_url), comillas(p.creditos) ];
                     return fila.join(';');
                 });
                 const csvContent = [headers.join(';'), ...csvRows].join('\n');
-                const blob = new Blob([`\uFEFF${csvContent}`], { type: 'text/csv;charset=utf-8;' });
-                const link = document.createElement("a");
-                link.href = URL.createObjectURL(blob);
-                link.download = "cuestionario.csv";
-                link.click();
+                const usadas = new Map();
+                preguntas.forEach((p) => {
+                    const clase = M.clasificarImagen(p.imagen_url);
+                    if (clase.tipo === 'paquete' && imagenes.has(clase.ruta)) usadas.set(clase.ruta, imagenes.get(clase.ruta));
+                });
+                let blob;
+                let nombre;
+                if (usadas.size) {
+                    blob = await M.crearPaquete(csvContent, usadas);
+                    nombre = 'cuestionario.zip';
+                } else {
+                    blob = new Blob([`\uFEFF${csvContent}`], { type: 'text/csv;charset=utf-8;' });
+                    nombre = 'cuestionario.csv';
+                }
+                M.descargarArchivo(blob, nombre);
+                mostrarEstado(t('editor_saved_file', { nombre, peso: M.tamanoLegible(blob.size) }), { efimero: true });
             };
 
-            const cargarCSVDesdeFichero = (event) => {
+            const cargarCSVDesdeFichero = async (event) => {
                 const file = event.target.files[0];
-                if (!file) return;
-                const reader = new FileReader();
-                reader.onload = (e) => procesarContenidoCSV(e.target.result, 'fichero');
-                reader.readAsText(file, 'UTF-8');
                 fileInput.value = '';
+                if (!file) return;
+                try {
+                    const { csv, imagenes: nuevas } = await M.leerArchivo(file);
+                    procesarContenidoCSV(csv, file.name, nuevas);
+                } catch (error) {
+                    console.error(error);
+                    alert(t('error_zip_format'));
+                }
             };
 
             // --- EVENT LISTENERS ---
@@ -647,7 +931,43 @@
             cargarBtn.addEventListener('click', () => fileInput.click());
             fileInput.addEventListener('change', cargarCSVDesdeFichero);
             themeToggleBtn.addEventListener('click', toggleTheme);
-            
+            btnSubirImagen.addEventListener('click', () => imagenArchivoInput.click());
+            imagenArchivoInput.addEventListener('change', () => {
+                subirImagen(imagenArchivoInput.files[0]);
+                imagenArchivoInput.value = '';
+            });
+            btnBuscarCommons.addEventListener('click', () => {
+                if (!panelCommons.classList.contains('hidden')) {
+                    panelCommons.classList.add('hidden');
+                    return;
+                }
+                const pendiente = M.clasificarImagen(imagenUrlInput.value);
+                abrirPanelCommons(pendiente.tipo === 'busqueda' ? pendiente.termino : undefined);
+            });
+            commonsBuscar.addEventListener('click', buscarEnCommons);
+            commonsTermino.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    buscarEnCommons();
+                }
+            });
+            btnQuitarImagen.addEventListener('click', quitarImagen);
+            imagenUrlInput.addEventListener('input', () => {
+                rutaImagenFormulario = '';
+                actualizarVistaImagen();
+            });
+            imagenMiniatura.addEventListener('error', () => imagenMiniatura.classList.add('hidden'));
+            // Una imagen pegada (Ctrl+V) en el formulario se sube como las demás.
+            form.addEventListener('paste', (e) => {
+                const archivo = [...(e.clipboardData?.files || [])].find((f) => f.type.startsWith('image/'));
+                if (archivo) {
+                    e.preventDefault();
+                    subirImagen(archivo);
+                }
+            });
+            estadoEditorDetener.addEventListener('click', () => { detenerBusquedas = true; });
+            estadoEditorCerrar.addEventListener('click', ocultarEstado);
+
             [preguntaInput, ...respuestasInputs].forEach(textarea => {
                 textarea.addEventListener('mouseenter', () => mostrarPreview(textarea));
                 textarea.addEventListener('mouseleave', ocultarPreview);
@@ -703,19 +1023,18 @@
                 }
             });
 
-            // Inicialización directa al tener el DOM listo
-            document.addEventListener('DOMContentLoaded', () => {
-                renderizarPreguntas();
-                gestionarCambioTipoPregunta();
-                gestionarCambioTiempo();
-                procesarURL();
-                // Handshake para el opener si existe
-                try {
-                    if (window.opener && typeof window.opener.postMessage === 'function') {
-                        window.opener.postMessage({ type: 'qplay_ready' }, '*');
-                    }
-                } catch (e) { /* ignore */ }
-            });
+            // Inicialización: ya estamos dentro de DOMContentLoaded (un segundo
+            // DOMContentLoaded añadido aquí no llegaría a dispararse).
+            renderizarPreguntas();
+            gestionarCambioTipoPregunta();
+            gestionarCambioTiempo();
+            idiomaListo.then(procesarURL);
+            // Handshake para el opener si existe
+            try {
+                if (window.opener && typeof window.opener.postMessage === 'function') {
+                    window.opener.postMessage({ type: 'qplay_ready' }, '*');
+                }
+            } catch (e) { /* ignore */ }
         });
     </script>
 </body>

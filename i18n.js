@@ -4,6 +4,10 @@ let translations = {};
 // Idioma por defecto de la aplicación
 const defaultLang = 'es';
 
+// Se cumple cuando los textos del primer idioma ya están cargados.
+let resolverIdiomaListo;
+const idiomaListo = new Promise((resolver) => { resolverIdiomaListo = resolver; });
+
 /**
  * Carga el archivo de traducción para un idioma específico.
  * @param {string} lang - El código del idioma (ej: 'en', 'es').
@@ -69,6 +73,7 @@ async function setLanguage(lang) {
     
     // Guarda la preferencia en localStorage para futuras visitas
     localStorage.setItem('qplay_language', lang);
+    resolverIdiomaListo();
 }
 
 /**

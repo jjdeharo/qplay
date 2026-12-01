@@ -60,6 +60,15 @@ let tiempoPregunta;
 let isPaused = false;
 let gameId = '';
 let ultimoPayloadPregunta = null;
+// --- Imágenes que van dentro del cuestionario (ADR 2) ---
+// ruta («imagenes/…») → Blob, su dirección para mostrarla y la versión
+// reducida que se manda a los móviles.
+let imagenesPartida = new Map();
+const urlsImagenes = new Map();
+const imagenesJugador = new Map();
+const LADO_IMAGEN_JUGADOR = 800;
+const estadoCargaEl = document.getElementById('estado-carga');
+const creditosImagenEl = document.getElementById('creditos-imagen');
 // --- Estado del audio ---
 let audioContext;
 let audioElement;
@@ -339,12 +348,48 @@ function construirPayloadPreguntaParaJugadores(pregunta, numRespuestasVisibles, 
     if (debeEnviarPreguntaCompletaAJugadores() && Array.isArray(respuestasParaJugador)) {
         payload.texto = pregunta.pregunta || '';
         payload.respuestas = respuestasParaJugador;
-        if (pregunta.imagen_url && pregunta.imagen_url.trim() !== '') {
-            payload.imagenUrl = pregunta.imagen_url.trim();
+        const claseImagen = QPlayMedia.clasificarImagen(pregunta.imagen_url);
+        if (claseImagen.tipo === 'paquete' && imagenesJugador.has(claseImagen.ruta)) {
+            // La imagen viaja por la misma conexión directa que la pregunta.
+            payload.imagen = imagenesJugador.get(claseImagen.ruta);
+        } else if (claseImagen.tipo === 'url') {
+            payload.imagenUrl = claseImagen.url;
         }
+        if (payload.imagen || payload.imagenUrl) payload.creditos = textoCreditos(pregunta.creditos);
     }
 
     return payload;
+}
+
+/* «Autor · Licencia · https://commons…» → «Autor · Licencia · Wikimedia Commons». */
+function textoCreditos(creditos) {
+    return String(creditos || '').replace(/https?:\/\/\S+/g, (url) => {
+        if (/commons\.wikimedia\.org/.test(url)) return 'Wikimedia Commons';
+        try { return new URL(url).hostname.replace(/^www\./, ''); } catch (e) { return url; }
+    }).trim();
+}
+
+function mostrarEstadoCarga(texto) {
+    if (!estadoCargaEl) return;
+    estadoCargaEl.textContent = texto || '';
+    estadoCargaEl.classList.toggle('hidden', !texto);
+}
+
+/* Deja listas las imágenes de la partida: direcciones para la pantalla y versión para los móviles. */
+async function prepararImagenesPartida(imagenes) {
+    urlsImagenes.forEach(url => URL.revokeObjectURL(url));
+    urlsImagenes.clear();
+    imagenesJugador.clear();
+    imagenesPartida = imagenes;
+    for (const [ruta, blob] of imagenes) {
+        urlsImagenes.set(ruta, URL.createObjectURL(blob));
+        try {
+            const reducida = await QPlayMedia.reducirImagen(blob, LADO_IMAGEN_JUGADOR, 0.75);
+            imagenesJugador.set(ruta, { datos: await reducida.blob.arrayBuffer(), tipo: reducida.blob.type });
+        } catch (error) {
+            console.warn('No se ha podido preparar la imagen para los móviles:', ruta, error);
+        }
+    }
 }
 
 function mostrarPantalla(id) {
@@ -592,8 +637,18 @@ function mostrarPregunta() {
     if (embedEl.getAttribute('src')) embedEl.removeAttribute('src');
 
     // Mostrar imagen, vídeo de archivo o embed (YouTube/Vimeo)
-    if (pregunta.imagen_url) {
-        const url = pregunta.imagen_url.trim();
+    const claseImagen = QPlayMedia.clasificarImagen(pregunta.imagen_url);
+    if (creditosImagenEl) {
+        creditosImagenEl.textContent = '';
+        creditosImagenEl.classList.add('hidden');
+    }
+    if (claseImagen.tipo === 'paquete') {
+        if (urlsImagenes.has(claseImagen.ruta)) {
+            imgEl.src = urlsImagenes.get(claseImagen.ruta);
+            imgEl.classList.remove('hidden');
+        }
+    } else if (claseImagen.tipo === 'url') {
+        const url = claseImagen.url;
         const embed = obtenerEmbed(url);
         if (embed) {
             embedEl.src = embed;
@@ -605,6 +660,10 @@ function mostrarPregunta() {
             imgEl.src = url;
             imgEl.classList.remove('hidden');
         }
+    }
+    if (creditosImagenEl && pregunta.creditos && claseImagen.tipo !== 'vacia' && claseImagen.tipo !== 'busqueda') {
+        creditosImagenEl.textContent = textoCreditos(pregunta.creditos);
+        creditosImagenEl.classList.remove('hidden');
     }
     const respuestasGrid = document.getElementById('respuestas-grid');
     respuestasGrid.innerHTML = '';
@@ -1190,7 +1249,7 @@ function parsearLineaCSV(linea, delimitador) {
     return campos;
 }
 
-function procesarYEmpezar(csvText) {
+async function procesarYEmpezar(csvText, imagenes = new Map()) {
     const lineas = csvText.replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n').filter(l => l.trim() !== '');
     const delimitador = detectarDelimitador(lineas[0] || '');
     const normalizarCabecera = (linea) => (linea || '').replace(/"/g, '').trim().toLowerCase();
@@ -1212,7 +1271,8 @@ function procesarYEmpezar(csvText) {
                 respuestas: [campos[2] || '', campos[3] || '', campos[4] || '', campos[5] || ''],
                 tiempo: parseInt(campos[6]) || 30,
                 correcta: correcta,
-                imagen_url: campos[8] || ''
+                imagen_url: campos[8] || '',
+                creditos: campos[9] || ''
             });
         }
     }
@@ -1221,11 +1281,40 @@ function procesarYEmpezar(csvText) {
         mostrarPantalla('pantalla-carga');
         return;
     }
+    // Las imágenes que la IA dejó como búsqueda se traen de Wikimedia Commons.
+    const resultado = await QPlayMedia.resolverBusquedas(cuestionario, imagenes, {
+        alProgresar: (hechas, total) => mostrarEstadoCarga(t('images_resolving', { hechas, total }))
+    });
+    if (imagenes.size) {
+        mostrarEstadoCarga(t('images_preparing'));
+        await prepararImagenesPartida(imagenes);
+        try {
+            await QPlayMedia.guardarImagenesPartida(imagenes);
+        } catch (error) {
+            console.warn('No se han podido guardar las imágenes para reanudar la partida:', error);
+        }
+    } else {
+        await prepararImagenesPartida(new Map());
+        QPlayMedia.guardarImagenesPartida(new Map()).catch(() => {});
+    }
+    mostrarEstadoCarga('');
+    if (resultado.fallidas) mostrarAviso(t('images_some_failed', { fallidas: resultado.fallidas }));
     estadoJuego = 'lobby';
     preguntaActualIndex = -1;
     jugadores = {};
     conexiones = {};
     inicializarPeer();
+}
+
+/* Aviso breve en la parte de abajo; se cierra solo o al tocarlo. */
+function mostrarAviso(texto) {
+    const aviso = document.createElement('button');
+    aviso.type = 'button';
+    aviso.className = 'fixed bottom-6 left-1/2 -translate-x-1/2 z-50 max-w-xl px-5 py-3 rounded-lg bg-gray-900 bg-opacity-90 text-white text-left shadow-xl';
+    aviso.textContent = texto;
+    aviso.addEventListener('click', () => aviso.remove());
+    document.body.appendChild(aviso);
+    setTimeout(() => aviso.remove(), 10000);
 }
 
 if(cargarBtn) cargarBtn.addEventListener('click', () => {
@@ -1271,15 +1360,19 @@ if(cargarEjemploBtn) {
     });
 }
 
-if(fileInput) fileInput.addEventListener('change', (e) => {
+if(fileInput) fileInput.addEventListener('change', async (e) => {
     const file = e.target.files[0];
+    fileInput.value = '';
     if (!file) return;
     limpiarEstadoJuego();
-    const reader = new FileReader();
-    reader.onload = (event) => {
-        procesarYEmpezar(event.target.result);
-    };
-    reader.readAsText(file);
+    try {
+        const { csv, imagenes } = await QPlayMedia.leerArchivo(file);
+        await procesarYEmpezar(csv, imagenes);
+    } catch (error) {
+        console.error('Error al abrir el cuestionario:', error);
+        mostrarEstadoCarga('');
+        alert(t('error_zip_format'));
+    }
 });
 
 if(listaJugadoresEl) listaJugadoresEl.addEventListener('click', e => {
@@ -1396,9 +1489,17 @@ if (toggleVolumenBtn) {
 
 window.addEventListener('beforeunload', guardarEstadoJuego);
 
-function reanudarPartida() {
+async function reanudarPartida() {
     console.log("Restaurando partida...");
     inicializarAudio();
+    // Las imágenes del cuestionario se guardaron en el navegador al cargarlo.
+    if (cuestionario.some(p => QPlayMedia.clasificarImagen(p.imagen_url).tipo === 'paquete')) {
+        try {
+            await prepararImagenesPartida(await QPlayMedia.leerImagenesPartida());
+        } catch (error) {
+            console.warn('No se han podido recuperar las imágenes de la partida:', error);
+        }
+    }
     inicializarPeer(gameId);
     if (estadoJuego === 'lobby') {
         mostrarPantalla('pantalla-lobby');
